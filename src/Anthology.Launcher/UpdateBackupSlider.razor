@@ -1,0 +1,40 @@
+<label class="update-backup-slider">
+    <strong>Резервные версии</strong>
+    <span class="backup-scale">
+        <input type="range" min="0" max="@Maximum" step="1" value="@(_preview ?? Value)"
+               disabled="@Disabled" aria-label="Количество резервных версий"
+               @oninput="Preview" @onchange="ChangeAsync" />
+        <span class="backup-scale-steps" aria-hidden="true">
+            @for (var step = 0; step <= Maximum; step++)
+            {
+                <span class="backup-scale-step @(step == (_preview ?? Value) ? "current" : null)"><span>@step</span></span>
+            }
+        </span>
+    </span>
+    <output>@(_preview ?? Value)</output>
+    <small>Лимит применяется при следующем обновлении игры или MO2. При 0 резервные копии отключены.</small>
+</label>
+
+@code {
+    [Parameter] public int Value { get; set; }
+    [Parameter] public int Maximum { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+    private int? _preview;
+
+    private void Preview(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var value))
+            _preview = value;
+    }
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        try
+        {
+            if (int.TryParse(e.Value?.ToString(), out var value))
+                await ValueChanged.InvokeAsync(value);
+        }
+        finally { _preview = null; }
+    }
+}

@@ -1,0 +1,41 @@
+<section class="fomod-wizard-overlay network-launch-overlay @(Cooperative ? "network-coop" : "network-online")" role="dialog" aria-modal="true" aria-labelledby="network-launch-title" @onkeydown="HandleKeyDown">
+    <article class="network-launch-dialog @(Compact ? "network-compact" : "network-detailed")">
+        <header class="network-launch-header">
+            <span class="network-mode-emblem" aria-hidden="true">@if (Cooperative) { <CoopIcon /> } else { <span>◎</span> }</span>
+            <div><span class="network-launch-kicker">ANTHOLOGY / @(Cooperative ? "CO-OP" : "ONLINE")</span>
+                <h2 id="network-launch-title">@(Cooperative ? "ИГРАТЬ В КООПЕРАТИВ" : "ИГРАТЬ ОНЛАЙН")</h2>
+            </div>
+            <button type="button" class="network-close" aria-label="Отмена" title="Отмена" @onclick="Close">×</button>
+        </header>
+        <div class="network-launch-body">
+            <p class="network-launch-intro">Выберите запуск с модпаком или без него.</p>
+            <div class="network-launch-options @(Compact ? "compact-play-stack" : "hero-actions")">
+                <button type="button" class="launch-button launch-modpack" disabled="@(!ModpackAvailable)" @onclick="() => Launch.InvokeAsync(true)">
+                    <span class="launch-button-icon" aria-hidden="true">▶</span>
+                    <span class="launch-button-copy"><strong>С модпаком</strong><small>Профиль Mod Organizer 2</small></span>
+                </button>
+                <button type="button" class="launch-button launch-original" @onclick="() => Launch.InvokeAsync(false)">
+                    <span class="launch-button-icon" aria-hidden="true">A</span>
+                    <span class="launch-button-copy"><strong>Без модпака</strong><small>Чистая Anomaly без модпака</small></span>
+                </button>
+            </div>
+            <div class="network-profile-card">
+                <span class="network-profile-icon" aria-hidden="true">▣</span>
+                <div>@if (ModpackAvailable) {
+                    <span>ПРОФИЛЬ MO2</span><strong translate="no">@Profile</strong>
+                } else { <strong>Mod Organizer 2 не найден</strong> }</div>
+            </div>
+        </div>
+        <footer class="network-launch-footer"><span aria-hidden="true" class="network-footer-line"></span><button type="button" class="network-cancel" autofocus @onclick="Close">Отмена</button></footer>
+    </article>
+</section>
+
+@code {
+    [Parameter] public bool Cooperative { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ModpackAvailable { get; set; }
+    [Parameter] public string? Profile { get; set; }
+    [Parameter] public EventCallback<bool> Launch { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? Close.InvokeAsync() : Task.CompletedTask;
+}

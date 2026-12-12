@@ -1,0 +1,19 @@
+@using Anthology.Mo2.Core
+<div class="mo2-separator-row @(Collapsed ? "collapsed" : null)"
+     data-mo2-mod="@Section.Name" data-mo2-section="true"
+     data-mo2-draggable="@((!Disabled).ToString().ToLowerInvariant())"
+     title="Перетащите на другой раздел, чтобы переместить вместе с модами" @onclick="Toggle">
+    <button class="mo2-separator-arrow" aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())" title="Свернуть или раскрыть раздел" @onclick="Toggle" @onclick:stopPropagation="true">@(Collapsed ? "▸" : "▾")</button>
+    <span><strong translate="no">@Section.DisplayName</strong><small>РАЗДЕЛ MO2 · @ModCount МОДОВ · @EnabledCount ВКЛЮЧЕНО</small></span>
+    <span class="mo2-priority">@Section.Order.ToString("000")</span>
+    <button class="mo2-section-rename" title="Переименовать раздел" disabled="@Disabled" @onclick="Rename" @onclick:stopPropagation="true">✎</button>
+</div>
+@code {
+    [Parameter, EditorRequired] public Mo2ModEntry Section { get; set; } = default!;
+    [Parameter] public bool Collapsed { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public int ModCount { get; set; }
+    [Parameter] public int EnabledCount { get; set; }
+    [Parameter] public EventCallback Toggle { get; set; }
+    [Parameter] public EventCallback Rename { get; set; }
+}

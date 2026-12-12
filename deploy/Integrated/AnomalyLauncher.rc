@@ -1,0 +1,38 @@
+#pragma code_page(65001)
+
+#include <windows.h>
+#include "resource.h"
+
+IDI_ANTHOLOGY_ICON ICON "../../assets/A.N.T.H.O.L.O.G.Y_Trilogy_Icon_v1.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 0,7,0,68
+ PRODUCTVERSION 0,7,0,68
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041904B0"
+        BEGIN
+            VALUE "CompanyName", "A.N.T.H.O.L.O.G.Y Team"
+            VALUE "FileDescription", "A.N.T.H.O.L.O.G.Y Launcher"
+            VALUE "FileVersion", "0.7.0-alpha.68"
+            VALUE "InternalName", "AnomalyLauncher"
+            VALUE "OriginalFilename", "AnomalyLauncher.exe"
+            VALUE "ProductName", "A.N.T.H.O.L.O.G.Y"
+            VALUE "ProductVersion", "0.7.0-alpha.68"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x419, 1200
+    END
+END

@@ -1,0 +1,96 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime DesignJS
+<section class="design-editor" data-design-exclude="true" aria-label="Редактор дизайна">
+    <header><div><span class="eyebrow">МАСТЕРСКАЯ ИНТЕРФЕЙСА</span><h2>Дизайн лаунчера</h2></div>
+        <button class="secondary" @onclick="Close">ЗАКРЫТЬ РЕДАКТОР</button></header>
+    <div class="design-toolbar">
+        <label>Вид<select value="@Mode" @onchange='e => ModeChanged.InvokeAsync(e.Value?.ToString() ?? "detailed")'><option value="detailed">Подробный</option><option value="compact">Упрощённый</option></select></label>
+        @if (Mode != "compact")
+        {
+            <label>Страница предпросмотра<select value="@Page" @onchange='e => PageChanged.InvokeAsync(e.Value?.ToString() ?? "home")'>
+                <option value="home">Главная</option><option value="updates">Обновления</option><option value="saves">Сохранения</option><option value="mo2">Моды и профили</option>
+                <option value="news">Новости</option><option value="streams">Трансляции</option><option value="library">Библиотека модов</option><option value="information">Об игре</option>
+                <option value="community">Сообщество</option><option value="settings">Настройки</option><option value="installation">Пути и установка</option>
+            </select></label>
+        }
+        <button class="secondary" @onclick="Pick">ВЫБРАТЬ ЭЛЕМЕНТ НА ЭКРАНЕ</button>
+        <button class="primary" @onclick="Apply">ПРИМЕНИТЬ И СОХРАНИТЬ</button>
+        <button class="secondary" @onclick="Reset">СТАНДАРТНЫЙ ВИД</button>
+    </div>
+    <p class="design-hint">Выберите блок, заголовок или кнопку в предпросмотре ниже. При выборе действия кнопок не выполняются. Escape — отмена выбора. Порядок меняется внутри родительского блока; смещения позволяют точно настроить положение.</p>
+    <div class="design-fields">
+        <label>Фон интерфейса<input type="color" value="@(Layout.Background ?? "#0b1013")" @oninput="e => Layout.Background = e.Value?.ToString()" /></label>
+        <label>Текст интерфейса<input type="color" value="@(Layout.Foreground ?? "#dbe1e3")" @oninput="e => Layout.Foreground = e.Value?.ToString()" /></label>
+        <label>Акцент<input type="color" value="@(Layout.Accent ?? "#c9ac61")" @oninput="e => Layout.Accent = e.Value?.ToString()" /></label>
+    </div>
+    @if (_selected is not null)
+    {
+        <div class="design-selected"><strong>@_label</strong><button class="text-button" @onclick="ResetElement">СБРОСИТЬ ЭЛЕМЕНТ</button></div>
+        <div class="design-fields">
+            <label>Фон<input type="color" value="@(Element.Background ?? "#101719")" @oninput="e => Element.Background = e.Value?.ToString()" /></label>
+            <label>Текст<input type="color" value="@(Element.Foreground ?? "#dbe1e3")" @oninput="e => Element.Foreground = e.Value?.ToString()" /></label>
+            <label>Линии и рамки<input type="color" value="@(Element.BorderColor ?? "#c9ac61")" @oninput="e => Element.BorderColor = e.Value?.ToString()" /></label>
+            <label>Порядок<input type="number" min="-100" max="100" @bind="Element.Order" /></label>
+            <label>Смещение X<input type="number" min="-200" max="200" @bind="Element.OffsetX" /></label>
+            <label>Смещение Y<input type="number" min="-200" max="200" @bind="Element.OffsetY" /></label>
+            <label>Ширина, %<input type="number" min="10" max="100" @bind="Element.Width" /></label>
+            <label>Размер шрифта<input type="number" min="8" max="48" @bind="Element.FontSize" /></label>
+            <label>Скругление<input type="number" min="0" max="50" @bind="Element.Radius" /></label>
+            <label>Отступ внутри<input type="number" min="0" max="60" @bind="Element.Padding" /></label>
+            <label>Разделитель сверху<input type="number" min="0" max="12" @bind="Element.DividerBefore" /></label>
+            <label>Разделитель снизу<input type="number" min="0" max="12" @bind="Element.DividerAfter" /></label>
+            <label class="design-check"><input type="checkbox" @bind="Element.Underline" />Подчёркивание</label>
+            <label class="design-check"><input type="checkbox" @bind="Element.Bold" />Жирный шрифт</label>
+        </div>
+    }
+    <div class="design-toolbar">
+        <label>Название стиля<input maxlength="48" @bind="_name" placeholder="Мой стиль" /></label>
+        <button class="secondary" disabled="@(Design.Presets.Count >= 10 || string.IsNullOrWhiteSpace(_name))" @onclick="SavePreset">СОХРАНИТЬ СТИЛЬ (@Design.Presets.Count/10)</button>
+        <label>Сохранённые стили<select @bind="_preset"><option value="-1">Выберите стиль</option>@for (var i=0;i<Design.Presets.Count;i++) { <option value="@i">@Design.Presets[i].Name</option> }</select></label>
+        <button class="secondary" disabled="@(!HasPreset)" @onclick="LoadPreset">ЗАГРУЗИТЬ</button>
+        <button class="secondary" disabled="@(!HasPreset)" @onclick="ReplacePreset">ПЕРЕЗАПИСАТЬ</button>
+        <button class="danger" disabled="@(!HasPreset)" @onclick="DeletePreset">УДАЛИТЬ СТИЛЬ</button>
+    </div>
+    <small>В каждом стиле отдельно сохраняются подробный и упрощённый вид. Стандартный вид восстанавливает только выбранный вид, сохранённые стили не удаляются.</small>
+    @if (!string.IsNullOrEmpty(_notice)) { <p role="status">@_notice</p> }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public LauncherDesign Design { get; set; } = new();
+    [Parameter] public string Mode { get; set; } = "detailed";
+    [Parameter] public string Page { get; set; } = "home";
+    [Parameter] public EventCallback<string> ModeChanged { get; set; }
+    [Parameter] public EventCallback<string> PageChanged { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private string? _selected;
+    private string _label = "", _name = "", _notice = "";
+    private int _preset = -1;
+    private string _previousMode = "";
+    private DesignLayout Layout => Mode == "compact" ? Design.Compact : Design.Detailed;
+    private DesignElement Element => Layout.Elements.TryGetValue(_selected!,out var value) ? value : Layout.Elements[_selected!] = new();
+    private bool HasPreset => _preset >= 0 && _preset < Design.Presets.Count;
+    protected override void OnParametersSet() { if (_previousMode != Mode) { _selected=null; _previousMode=Mode; } }
+    private async Task Pick()
+    {
+        var result = await DesignJS.InvokeAsync<string[]?>("anthologyDesign.pick");
+        if (result is { Length: 2 }) { _selected=result[0]; _label=result[1]; }
+    }
+    private async Task Apply() { Design.Normalize(); await Changed.InvokeAsync(); _notice="Дизайн сохранён"; }
+    private async Task Reset() { if (Mode=="compact") Design.Compact=new(); else Design.Detailed=new(); _selected=null; await Apply(); }
+    private async Task ResetElement() { if (_selected is not null) Layout.Elements.Remove(_selected); _selected=null; await Apply(); }
+    private async Task SavePreset()
+    {
+        if (Design.Presets.Count >= 10 || string.IsNullOrWhiteSpace(_name)) return;
+        Design.Presets.Add(new() { Name=_name.Trim(), Detailed=Design.Detailed.Copy(), Compact=Design.Compact.Copy() });
+        _preset=Design.Presets.Count-1; await Apply();
+    }
+    private async Task LoadPreset() { if (!HasPreset) return; Design.Detailed=Design.Presets[_preset].Detailed.Copy(); Design.Compact=Design.Presets[_preset].Compact.Copy(); _selected=null; await Apply(); }
+    private async Task ReplacePreset()
+    {
+        if (!HasPreset || !await DesignJS.InvokeAsync<bool>("confirm","Перезаписать выбранный стиль?")) return;
+        Design.Presets[_preset]=new() { Name=string.IsNullOrWhiteSpace(_name)?Design.Presets[_preset].Name:_name, Detailed=Design.Detailed.Copy(), Compact=Design.Compact.Copy() };
+        await Apply();
+    }
+    private async Task DeletePreset() { if (!HasPreset || !await DesignJS.InvokeAsync<bool>("confirm","Удалить выбранный стиль?")) return; Design.Presets.RemoveAt(_preset); _preset=-1; await Apply(); }
+}

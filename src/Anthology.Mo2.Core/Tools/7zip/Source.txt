@@ -1,0 +1,5 @@
+7-Zip Extra 26.05, x64 standalone 7za.exe, unmodified.
+Copyright (C) 1999-2026 Igor Pavlov. See License.txt.
+Official distribution: https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z
+Corresponding source: https://github.com/ip7z/7zip/releases/tag/26.05
+Project and source downloads: https://www.7-zip.org/download.html

@@ -1,0 +1,44 @@
+@using Anthology.Mo2.Core
+<span class="mo2-conflict-badge @State" tabindex="0" role="img" aria-label="@Label" title="@Label">
+    @if (!Enabled) { <span aria-hidden="true">—</span> }
+    else if (Summary is null) { <span aria-hidden="true">…</span> }
+    else if (!Summary.HasConflicts) { <span class="conflict-clean-mark" aria-hidden="true">✓</span> }
+    else
+    {
+        <svg viewBox="0 0 24 28" aria-hidden="true"><path d="M14 1 L3 16 H10 L8 27 L22 10 H14 Z" /></svg>
+        <span class="conflict-signs" aria-hidden="true">
+            @if (Summary.WinningConflicts > 0) { <b class="conflict-plus">+</b> }
+            @if (Summary.LosingConflicts > 0) { <b class="conflict-minus">−</b> }
+        </span>
+    }
+    <span class="conflict-tooltip"><strong>@Label</strong>
+        @if (Enabled && Summary is not null && Summary.HasConflicts)
+        {
+            <span><span>Перезаписывает</span>: @Summary.WinningConflicts</span>
+            <span><span>Перезаписан</span>: @Summary.LosingConflicts</span>
+        }
+    </span>
+</span>
+@code {
+    [Parameter] public Mo2ModConflictSummary? Summary { get; set; }
+    [Parameter] public bool Enabled { get; set; } = true;
+    private string State => !Enabled ? "disabled" : Summary switch
+    {
+        null => "pending",
+        { WinningConflicts: > 0, LosingConflicts: > 0 } => "mixed",
+        { WinningConflicts: > 0 } => "winning",
+        { FileCount: > 0 } s when s.LosingConflicts >= s.FileCount => "redundant",
+        { LosingConflicts: > 0 } => "losing",
+        _ => "clean"
+    };
+    private string Label => State switch
+    {
+        "disabled" => "Мод отключён",
+        "pending" => "Ожидание анализа",
+        "mixed" => "Перезаписывает и перезаписан",
+        "winning" => "Перезаписывает другие моды",
+        "redundant" => "Полностью перезаписан",
+        "losing" => "Перезаписан другими модами",
+        _ => "Нет конфликтов"
+    };
+}

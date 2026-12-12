@@ -1,0 +1,14 @@
+.linux-runtime-panel { color: #b8c6cb; background: #10171a; border: 1px solid #534930; padding: 10px 20px; font: 14px/1.5 sans-serif; }
+.linux-runtime-panel h2 { color: #d3b55f; font-size: 24px; }
+.linux-runtime-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 12px; margin: 12px 0; }
+.linux-runtime-fields label { display: flex; flex-direction: column; gap: 4px; }
+.linux-runtime-fields input, .linux-runtime-fields select { color: #e4e9eb; background: #090f12; border: 1px solid #46545b; padding: 9px; min-width: 0; }
+.linux-runtime-error { position: fixed; z-index: 10000; bottom: 20px; right: 20px; max-width: 580px; padding: 18px; border: 1px solid #ab756b; background: #331f1c; color: #ead4cd; font: 14px/1.5 sans-serif; }
+.linux-runtime-error button { margin-left: 12px; padding: 5px 12px; }
+.linux-runtime-panel button { padding: 10px 16px; margin-right: 10px; cursor: pointer; }
+.linux-runtime-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.linux-runtime-panel p { margin: 8px 0; }
+.linux-first-run { height: 100vh; overflow: auto; padding: 32px; box-sizing: border-box; background: #0b1013; }
+.linux-first-run > img { width: 64px; height: 64px; display: block; margin: 0 auto 20px; }
+.linux-first-run > section { max-width: 960px; margin: auto; }
+#blazor-error-ui { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999; padding: 16px; background: #542727; }

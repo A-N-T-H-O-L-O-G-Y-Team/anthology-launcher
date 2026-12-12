@@ -1,0 +1,9 @@
+# Player runtime. PyTorch and Transformers are conversion/benchmark tools only.
+ctranslate2==4.6.0
+sentencepiece==0.2.3
+langid==1.1.6
+numpy==1.26.4
+setuptools==80.9.0
+sacremoses==0.1.1
+# Install argostranslate==1.11.0 separately with --no-deps: only its bundled
+# tokenizer/apply_bpe modules are used, not Stanza/Spacy or model download APIs.

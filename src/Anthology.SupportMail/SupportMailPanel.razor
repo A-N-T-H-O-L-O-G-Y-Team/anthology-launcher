@@ -1,0 +1,104 @@
+@namespace Anthology.SupportMail
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+
+<section class="anthology-mail">
+    <header><div><h2>@(Mail.Developer ? "Почта поддержки" : "Переписка с поддержкой")</h2>
+        <p>@(Mail.Developer ? "Обращения игроков" : "Письма разработчику") · <span translate="no">@MailAccount.Support</span></p></div>
+        @if (Mail.Account is not null) { <button type="button" disabled="@_busy" @onclick="RefreshClick">Обновить</button> }
+    </header>
+    @if (Mail.Account is null)
+    {
+        <fieldset disabled="@_busy">
+            <label>Почтовый ящик<input type="email" @bind="_address" readonly="@Mail.Developer" autocomplete="off" placeholder="Gmail или Mail.ru" /></label>
+            <label>Пароль приложения<input type="password" @bind="_password" autocomplete="off" /></label>
+            <p>Создайте отдельный пароль для почтовой программы. Для Gmail потребуется двухэтапная аутентификация.</p>
+            <div class="mail-actions">
+                <button type="button" @onclick="() => OpenProvider(false)">Как подключить Mail.ru</button>
+                <button type="button" @onclick="() => OpenProvider(true)">Как подключить Gmail</button>
+            </div>
+            @if (OperatingSystem.IsWindows())
+            {
+                <label class="mail-check"><input type="checkbox" @bind="_remember" /> Запомнить на этом компьютере</label>
+            }
+            <button type="button" class="mail-primary" @onclick="Connect">Подключить почту</button>
+        </fieldset>
+    }
+    else
+    {
+        <div class="mail-actions"><span translate="no">@Mail.Account.Address</span>
+            <button type="button" @onclick="Disconnect" disabled="@_busy">Отключить и забыть ящик</button>
+            @if (!Mail.Developer) { <button type="button" disabled="@_busy" @onclick="NewTicket">Новое обращение</button> }
+        </div>
+        @if (_entries.Count > 0)
+        {
+            <nav aria-label="Почтовые обращения">
+                @foreach (var entry in _entries.DistinctBy(e => e.Key))
+                {
+                    <button type="button" disabled="@_busy" aria-pressed="@(_selected == entry.Key)" @onclick="() => Select(entry)">
+                        <strong>@entry.Title</strong> <small>@(Mail.Developer ? entry.Player : "") · @entry.Date.ToLocalTime().ToString("dd.MM HH:mm")</small>
+                    </button>
+                }
+            </nav>
+        }
+        else if (!_busy && _synced) { <p>Почтовых обращений пока нет.</p> }
+        @if (_more) { <button type="button" disabled="@_busy" @onclick="LoadMore">Загрузить более ранние письма</button> }
+    }
+    @if (Mail.Account is not null && SelectedEntry is { } selected)
+    {
+        <article><h3>@selected.Title</h3>
+            @foreach (var entry in _entries.Where(e => e.Key == selected.Key).OrderBy(e => e.Date))
+            {
+                <div class="mail-message"><strong>@(entry.Outgoing ? "Вы" : (Mail.Developer ? entry.Player : "Поддержка"))</strong>
+                    <time>@entry.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                    <p>@(_bodies.GetValueOrDefault(entry.CacheKey) ?? "Загрузка письма…")</p>
+                    @foreach (var attachment in entry.Attachments)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => SaveFile(entry, attachment)">Сохранить @attachment.FileName</button>
+                    }
+                </div>
+            }
+        </article>
+    }
+    @if (!Mail.Developer || SelectedEntry is not null)
+    {
+        <fieldset disabled="@_busy">
+            @if (SelectedEntry is null) { <label>Тема обращения<input maxlength="200" @bind="_title" @bind:event="oninput" /></label> }
+            <label>@(SelectedEntry is null ? "Что произошло и как повторить ошибку?" : "Ваш ответ")
+                <textarea rows="4" maxlength="30000" @bind="_body" @bind:event="oninput"></textarea></label>
+            @if (Mail.Account is not null)
+            {
+                <label>Вложения · до 12 МБ суммарно<InputFile @key="_filesKey" OnChange="PickFiles" multiple accept=".log,.txt,.ltx,.xml,.cfg,.ini,.json,.script,.zip,.7z,.jpg,.jpeg,.png,.webp" /></label>
+                @foreach (var file in _files)
+                {
+                    <button type="button" @onclick="() => _files.Remove(file)">@file.Name ×</button>
+                }
+                @if (DiagnosticZip is not null && SelectedEntry is null)
+                {
+                    <label class="mail-check"><input type="checkbox" @bind="_diagnostics" /> Приложить диагностику игры и профиля MO2</label>
+                }
+                <button type="button" class="mail-primary" @onclick="Send" disabled="@(!CanSend)">Отправить</button>
+            }
+            else { <button type="button" @onclick="OpenDraft">Открыть письмо в моей почте</button> }
+        </fieldset>
+    }
+    @if (_busy) { <p role="status">Работа с почтой…</p> }
+    @if (_status.Length > 0) { <p role="status" class="@(_error ? "mail-error" : "")">@_status</p> }
+</section>
+
+<style>
+.anthology-mail {padding:clamp(14px,2.4vw,30px);border:1px solid #52594f;background:#1b201d;color:#e7e9e3;margin-bottom:16px}
+.anthology-mail header,.anthology-mail .mail-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.anthology-mail h2,.anthology-mail h3 {margin:0 0 6px}
+.anthology-mail p {margin:6px 0 12px;overflow-wrap:anywhere}
+.anthology-mail fieldset,.anthology-mail nav {display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid #484e45}
+.anthology-mail label {display:grid;gap:5px}
+.anthology-mail input:not([type=checkbox]),.anthology-mail textarea {width:100%;box-sizing:border-box;padding:8px;color:#eceee6;background:#131715;border:1px solid #575f52}
+.anthology-mail button {padding:8px 12px;background:#303831;color:#eef0e9;border:1px solid #68735f;text-align:left;cursor:pointer;white-space:normal;height:auto}
+.anthology-mail .mail-primary,.anthology-mail button[aria-pressed=true] {border-color:#b4bd8d;background:#454f37}
+.anthology-mail .mail-check {display:flex;align-items:center;gap:8px}
+.anthology-mail .mail-message {padding:10px;border-left:2px solid #768467;margin:8px 0;background:#252b26}
+.anthology-mail .mail-message p {white-space:pre-wrap;max-height:24em;overflow:auto}
+.anthology-mail time,.anthology-mail small {font-size:.85em;margin-left:8px;color:#bcc6b9}
+.anthology-mail .mail-error {color:#ffc49c}
+</style>

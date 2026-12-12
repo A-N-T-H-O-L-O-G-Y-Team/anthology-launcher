@@ -1,0 +1,34 @@
+@using Anthology.Update.Core
+
+<dialog @ref="_dialog" class="startup-update-dialog" aria-labelledby="startup-update-title"
+        @onkeydown="HandleKeyDown">
+    <h2 id="startup-update-title">Доступно обновление</h2>
+    <ul>
+        @foreach (var update in Packages)
+        {
+            <li @key="update.Package.Id">
+                <strong translate="no">@update.Package.DisplayName</strong>
+                <span translate="no">@update.Package.Version</span>
+            </li>
+        }
+    </ul>
+    <footer>
+        <button type="button" class="secondary-button" autofocus @onclick="Later">Позже</button>
+        <button type="button" class="primary-button" @onclick="Install">СКАЧАТЬ И УСТАНОВИТЬ</button>
+    </footer>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PackageUpdate> Packages { get; set; } = [];
+    [Parameter] public EventCallback Install { get; set; }
+    [Parameter] public EventCallback Later { get; set; }
+    private ElementReference _dialog;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("anthologyDialogs.showModal", _dialog);
+    }
+
+    private Task HandleKeyDown(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? Later.InvokeAsync() : Task.CompletedTask;
+}

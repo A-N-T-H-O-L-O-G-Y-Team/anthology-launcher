@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <SelfContained>true</SelfContained>
+    <AssemblyName>AnthologyLauncher.Proton</AssemblyName>
+    <Version>0.7.0-alpha.68</Version>
+    <ApplicationIcon>../../assets/A.N.T.H.O.L.O.G.Y_Trilogy_Icon_v1.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Anthology.Launcher\LauncherLocalDataRoot.cs" Link="LauncherLocalDataRoot.cs" />
+    <Compile Include="..\Anthology.Launcher\PortProtonDiagnostics.cs" Link="PortProtonDiagnostics.cs" />
+  </ItemGroup>
+</Project>

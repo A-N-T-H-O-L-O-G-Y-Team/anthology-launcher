@@ -1,0 +1,80 @@
+@using Anthology.Contracts
+
+<section class="published-release-changes">
+    <h4>ИЗМЕНЕНИЯ ЭТОГО ВЫПУСКА</h4>
+    @if (Changes is null)
+    {
+        <p class="muted">Список изменений файлов для этой версии не опубликован. Это не означает, что изменений не было.</p>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(Changes.PreviousVersion))
+        {
+            <p class="muted"><span>Сравнение с версией</span> <b>@Changes.PreviousVersion</b></p>
+        }
+        @if (!Changes.Complete)
+        {
+            <p class="muted">Показаны подтверждённые изменения. Для полного списка не сохранилось предыдущего манифеста или контрольных сумм файлов архива.</p>
+        }
+    }
+    <div class="published-change-tabs" role="tablist" aria-label="Изменения выпуска">
+        @for (var index = 0; index < 3; index++)
+        {
+            var tab = index;
+            <button type="button" role="tab" class="@(tab == _tab ? "active" : null) change-kind-@tab"
+                    aria-selected="@(tab == _tab)" @onclick="() => Select(tab)">
+                <span>@Labels[tab]</span> <b>@Count(tab)</b>
+            </button>
+        }
+    </div>
+    <div class="published-change-body" role="tabpanel">
+        @if (Items.Count > 0)
+        {
+            <div class="published-change-files">
+                @foreach (var item in Items.Skip(_page * PageSize).Take(PageSize))
+                {
+                    <code>@item</code>
+                }
+            </div>
+            @if (Items.Count > PageSize)
+            {
+                <div class="published-change-pages">
+                    <button type="button" class="secondary-button" disabled="@(_page == 0)" @onclick="() => _page--">←</button>
+                    <span>@(_page * PageSize + 1)–@Math.Min((_page + 1) * PageSize, Items.Count) / @Items.Count</span>
+                    <button type="button" class="secondary-button" disabled="@((_page + 1) * PageSize >= Items.Count)" @onclick="() => _page++">→</button>
+                </div>
+            }
+        }
+        else
+        {
+            <p class="muted">@(Changes?.Complete == true ? "В этой категории изменений нет." : "Нет опубликованных данных для этой категории.")</p>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public ReleaseChanges? Changes { get; set; }
+    private static readonly string[] Labels = ["ДОБАВЛЕНО", "ИЗМЕНЕНО", "УДАЛЕНО"];
+    private const int PageSize = 100;
+    private int _tab;
+    private int _page;
+    private ReleaseChanges? _previous;
+    private IReadOnlyList<string> Items => For(_tab);
+    private IReadOnlyList<string> For(int tab) => Changes is null ? [] : tab switch
+    {
+        0 => Changes.Added,
+        1 => Changes.Changed,
+        _ => Changes.Deleted,
+    };
+    private string Count(int tab) => Changes is null ? "—"
+        : For(tab).Count.ToString() + (Changes.Complete ? "" : "+");
+    private void Select(int tab) { _tab = tab; _page = 0; }
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_previous, Changes))
+        {
+            _previous = Changes;
+            _page = 0;
+        }
+    }
+}

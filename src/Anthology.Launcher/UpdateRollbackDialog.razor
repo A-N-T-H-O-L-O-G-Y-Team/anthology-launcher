@@ -1,0 +1,48 @@
+@using Anthology.Update.Core
+
+<section class="fomod-wizard-overlay rollback-choice-overlay" role="dialog" aria-modal="true"
+         aria-labelledby="rollback-choice-title" @onkeydown="HandleKeyDown">
+    <article class="rollback-choice">
+        <header>
+            <h2 id="rollback-choice-title">Откат обновлений</h2>
+            <p>Выберите, сколько обновлений отменить.</p>
+        </header>
+        <div class="rollback-choice-options">
+            @for (var index = 0; index < Candidates.Count; index++)
+            {
+                var candidate = Candidates[index];
+                <label class="rollback-choice-option" @key="candidate.OperationId">
+                    <input name="rollback-choice" type="radio" value="@candidate.OperationId"
+                           checked="@(_selectedId == candidate.OperationId)" @onchange="() => _selectedId = candidate.OperationId" />
+                    <span><strong><span>Шагов назад</span> · @(index + 1)</strong>
+                        <small>@(candidate.FromVersion is null ? "Исходные файлы" : "Версия") @if (candidate.FromVersion is { } version) { <span translate="@(version == "смешанная версия" ? "yes" : "no")">@version</span> }</small>
+                    </span>
+                    <time translate="no" datetime="@candidate.InstalledAt.ToString("O")">@candidate.InstalledAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                </label>
+            }
+        </div>
+        <footer>
+            <button type="button" class="secondary-button" @onclick="Close" @ref="_cancel">Отмена</button>
+            <button type="button" class="secondary-button rollback-button" disabled="@(_selectedId is null)"
+                    @onclick="ConfirmAsync">Откатить</button>
+        </footer>
+    </article>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UpdateRollbackCandidate> Candidates { get; set; } = [];
+    [Parameter] public EventCallback<string> Confirm { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private string? _selectedId;
+    private ElementReference _cancel;
+
+    protected override void OnInitialized() => _selectedId = Candidates.FirstOrDefault()?.OperationId;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _cancel.FocusAsync();
+    }
+
+    private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? Close.InvokeAsync() : Task.CompletedTask;
+    private Task ConfirmAsync() => _selectedId is { } selected ? Confirm.InvokeAsync(selected) : Task.CompletedTask;
+}

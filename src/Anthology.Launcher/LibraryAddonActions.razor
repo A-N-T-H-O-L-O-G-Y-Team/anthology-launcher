@@ -1,0 +1,13 @@
+<div class="published-addon-actions" aria-busy="@Busy">
+    <button type="button" class="primary-button" title="@InstallHint"
+            disabled="@(Busy || InstallHint is not null)" @onclick="Install">УСТАНОВИТЬ В MO2</button>
+    <button type="button" class="secondary-button published-addon-download"
+            title="Сохранить архив в папку «Загрузки»" disabled="@Busy" @onclick="Download">ЗАГРУЗИТЬ ФАЙЛ</button>
+</div>
+
+@code {
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? InstallHint { get; set; }
+    [Parameter] public EventCallback Install { get; set; }
+    [Parameter] public EventCallback Download { get; set; }
+}

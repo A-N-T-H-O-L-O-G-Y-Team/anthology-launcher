@@ -1,0 +1,76 @@
+@namespace Anthology.Launcher
+@inject LauncherOperationGate Gate
+<section class="linux-runtime-panel section-block">
+    <span class="eyebrow">A.N.T.H.O.L.O.G.Y / LINUX</span>
+    <h2>Запуск игры / Game runtime</h2>
+    <p>Лаунчер работает нативно. Выберите среду, в которой уже работают игра и MO2. Переносить игру в Steam или создавать новый префикс не нужно.</p>
+    <div class="linux-runtime-fields">
+        <label>Среда запуска / Runtime<select @bind="_kind"><option value="steam-proton">Steam Proton</option><option value="portproton">PortProton</option></select></label>
+        @if (_kind == "portproton")
+        {
+            <label>Папка PortProton<input @bind="_portRoot" @bind:after="RefreshPortChoices" placeholder="/home/…/PortProton" /></label>
+            <label>Существующий префикс / Prefix<select @bind="_portPrefix"><option value="">Выберите префикс</option>@foreach (var prefix in _prefixes) { <option value="@prefix">@prefix</option> }</select></label>
+            <label>Установленная версия Wine<select @bind="_portWine"><option value="">Выберите версию Wine</option>@foreach (var wine in _engines) { <option value="@wine">@wine</option> }</select></label>
+            <label>Графика PortProton<select @bind="_portVulkan"><option value="6">Vulkan — режим 6 (DXVK/VKD3D)</option><option value="1">Vulkan — режим 1</option><option value="2">Vulkan — режим 2</option><option value="0">OpenGL — режим 0</option></select></label>
+        }
+        else
+        {
+        <label>Файл proton<input @bind="_proton" placeholder="/…/steamapps/common/Proton …/proton" /></label>
+        <label>Папка compatdata (содержит pfx)<input @bind="_compat" placeholder="/…/steamapps/compatdata/…" /></label>
+        <label>Папка Steam<input @bind="_steam" /></label>
+        }
+        <label>Корень игры (с fsgame.ltx)<input @bind="_game" /></label>
+        <label>Папка MO2 (с ModOrganizer.exe)<input @bind="_mo2" /></label>
+    </div>
+    <button class="primary" disabled="@Gate.ShouldBlockWindowClose" @onclick="Save">Сохранить настройки Linux</button>
+    <button class="secondary" disabled="@Gate.ShouldBlockWindowClose" @onclick="() => Saved.InvokeAsync()">Вернуться в лаунчер / Open launcher</button>
+    <p role="status">@_message</p>
+    <small>Общий подписанный выпуск Windows/Linux обновляется через лаунчер. Для автоматического перезапуска используйте AnomalyLauncher.sh в корне игры. PortProton: обычная установка, не Flatpak; прямой EXE-запуск игры/MO2. Windows AI Helper не запускается; видео открываются в браузере. Нужна проверка на реальном Linux.</small>
+</section>
+
+@code {
+    private string _proton = "", _compat = "", _steam = "", _game = "", _mo2 = "", _message = "";
+    private string _kind = "steam-proton", _portRoot = "", _portPrefix = "DEFAULT", _portWine = "", _portVulkan = "6";
+    private string[] _prefixes = [], _engines = [];
+    [Parameter] public EventCallback Saved { get; set; }
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await Settings.LoadAsync();
+        (_proton, _compat, _steam) = (LinuxRuntime.Configuration.Proton, LinuxRuntime.Configuration.CompatData, LinuxRuntime.Configuration.SteamRoot);
+        var c = LinuxRuntime.Configuration;
+        (_kind, _portRoot, _portPrefix, _portWine, _portVulkan) = (c.RuntimeKind, c.PortProtonRoot, c.PortProtonPrefix, c.PortProtonWine, c.PortProtonVulkan);
+        if (_portRoot.Length == 0) _portRoot = PortProtonRuntime.DetectRoot();
+        if (!LinuxRuntime.IsConfigured && _portRoot.Length > 0) _kind = "portproton";
+        RefreshPortChoices();
+        (_game, _mo2) = (settings.GameRoot ?? "", settings.ModpackRoot ?? "");
+    }
+    private void RefreshPortChoices()
+    {
+        _prefixes = PortProtonRuntime.Choices(_portRoot, "prefixes");
+        _engines = PortProtonRuntime.Choices(_portRoot, "dist");
+        if (!_prefixes.Contains(_portPrefix)) _portPrefix = "";
+        if (!_engines.Contains(_portWine)) _portWine = "";
+        if (_prefixes.Length == 1) _portPrefix = _prefixes[0];
+        if (_engines.Length == 1) _portWine = _engines[0];
+    }
+    private async Task Save()
+    {
+        if (Gate.ShouldBlockWindowClose || Mo2.RuntimeBusy) { _message = "Сначала завершите текущую операцию и закройте игру/MO2."; return; }
+        try
+        {
+            if (!Path.IsPathFullyQualified(_game) || !File.Exists(Path.Combine(_game, "fsgame.ltx")) || !Directory.Exists(Path.Combine(_game, "bin")))
+                throw new InvalidOperationException("Выберите существующую папку игры с fsgame.ltx и bin.");
+            if (_mo2.Length > 0 && (!Path.IsPathFullyQualified(_mo2) || !File.Exists(Path.Combine(_mo2, "ModOrganizer.exe"))))
+                throw new InvalidOperationException("В выбранной папке MO2 нет ModOrganizer.exe.");
+            LinuxRuntime.Save(new(_proton, _compat, _steam, _kind, _portRoot, _portPrefix, _portWine, _portVulkan));
+            var settings = Settings.Current.Copy();
+            settings.GameRoot = Path.GetFullPath(_game); settings.GameRootManualOverride = true;
+            settings.ModpackRoot = _mo2.Length == 0 ? null : Path.GetFullPath(_mo2); settings.ModpackRootManualOverride = true;
+            await Settings.SaveAsync(settings);
+            _message = "Настройки сохранены. Профиль MO2 выбирается в самом лаунчере.";
+            await Saved.InvokeAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        { _message = e.Message; }
+    }
+}

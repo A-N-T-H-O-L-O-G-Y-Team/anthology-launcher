@@ -1,0 +1,29 @@
+@namespace Anthology.Launcher
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>A.N.T.H.O.L.O.G.Y — Linux</title>
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/catalog-features.css" />
+    <link rel="stylesheet" href="css/launcher-localization.css" />
+    <link rel="stylesheet" href="css/relay-chat.css" />
+    <link rel="stylesheet" href="css/content-rich.css" />
+    <link rel="stylesheet" href="css/content-media.css" />
+    <link rel="stylesheet" href="css/linux-host.css" />
+</head>
+<body>
+    <div id="app"><LinuxRoutes @rendermode="new InteractiveServerRenderMode(prerender: false)" /></div>
+    <div id="blazor-error-ui">Ошибка интерфейса. Перезапустите Linux-лаунчер; данные игры не удаляются.</div>
+    <script src="js/external-links.js"></script>
+    <script src="js/linux-desktop.js"></script>
+    <script src="js/video-popout.js"></script>
+    <script src="js/launcher-scroll.js"></script>
+    <script src="js/launcher-auto-translation.js"></script>
+    <script src="js/launcher-localization.js"></script>
+    <script src="js/mo2-drag.js"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

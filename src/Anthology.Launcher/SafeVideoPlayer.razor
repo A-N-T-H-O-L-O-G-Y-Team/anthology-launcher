@@ -1,0 +1,329 @@
+@inject HttpClient Http
+
+<div class="video-player-host" @ref="_host">
+@if (_poppedOut)
+{
+    <div class="video-placeholder"><span>ВИДЕО В ОТДЕЛЬНОМ ОКНЕ</span><small>Можно переходить по разделам лаунчера.</small></div>
+}
+else if (_directUrl is not null)
+{
+    <div class="safe-video-player direct-video">
+        <video src="@_directUrl" controls preload="metadata" autoplay="@StartPlaying" playsinline></video>
+    </div>
+}
+else if (_youtubeId is not null)
+{
+    <div class="safe-video-player youtube-video">
+        @if (!_embedRequested)
+        {
+            <button type="button" class="safe-video-preview" title="Воспроизвести видео в лаунчере" @onclick="ActivateEmbed">
+                <img src="@_posterUrl" alt="@Title" loading="lazy" decoding="async" />
+                <span class="safe-video-preview-shade"></span>
+                <span class="video-play">▶</span>
+                <span class="safe-video-preview-copy">
+                    <strong>СМОТРЕТЬ В ЛАУНЧЕРЕ</strong>
+                    <small>Если YouTube попросит подтверждение — войдите один раз кнопкой ниже</small>
+                </span>
+            </button>
+        }
+        else
+        {
+            <iframe src="@_embedUrl"
+                    title="@Title"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allowfullscreen></iframe>
+        }
+        <div class="safe-video-actions">
+            <button type="button" class="secondary-button youtube-login-button" @onclick="OpenYoutubeLogin">👤 ВОЙТИ В YOUTUBE ОДИН РАЗ</button>
+            @if (_embedRequested)
+            {
+                <button type="button" class="text-button" @onclick="ResetEmbed">↻ ПЕРЕЗАГРУЗИТЬ ПЛЕЕР</button>
+            }
+            <button type="button" class="secondary-button" @onclick="OpenInBrowser">↗ ОТКРЫТЬ НА YOUTUBE</button>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_openError))
+        {
+            <small class="safe-video-error">@_openError</small>
+        }
+        @if (!string.IsNullOrWhiteSpace(_loginStatus))
+        {
+            <small class="safe-video-status">@_loginStatus</small>
+        }
+    </div>
+}
+else if (_embedUrl is not null)
+{
+    <div class="safe-video-player external-video">
+        <iframe src="@_embedUrl" title="@Title" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        @if (_externalUrl is not null)
+        {
+            <div class="safe-video-actions">
+                <button type="button" class="secondary-button" @onclick="OpenInBrowser">↗ ОТКРЫТЬ В БРАУЗЕРЕ</button>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="safe-video-player unavailable-video">
+        <div class="video-placeholder">
+            <div class="video-play">▶</div>
+            <span>ССЫЛКА НА ВИДЕО</span>
+            <small>@SourceUrl</small>
+        </div>
+        @if (_externalUrl is not null)
+        {
+            <div class="safe-video-actions">
+                <button type="button" class="secondary-button" @onclick="OpenInBrowser">↗ ОТКРЫТЬ В БРАУЗЕРЕ</button>
+            </div>
+        }
+    </div>
+}
+
+@if (!_poppedOut && (_directUrl is not null || _youtubeId is not null || _embedUrl is not null))
+{
+    <button class="text-button video-popout-button" @onclick="PopOutAsync" title="Продолжить просмотр в отдельном окне">▣ В ОТДЕЛЬНОЕ ОКНО</button>
+}
+</div>
+
+@code {
+    private ElementReference _host;
+    private bool _poppedOut;
+    private async Task PopOutAsync()
+    {
+        if (_youtubeId is not null && _embedUrl is null) ActivateEmbed();
+        var url = _directUrl ?? _embedUrl;
+        if (url is null) return;
+        var seconds = await JS.InvokeAsync<double>("anthologyPauseForPopout", _host);
+        var result = LauncherBridge.OpenVideoWindow(url, Title, _directUrl is not null, seconds);
+        _poppedOut = result.Success;
+        if (!result.Success) _openError = result.Message;
+    }
+    [Parameter, EditorRequired]
+    public string SourceUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Title { get; set; } = "Видео Anthology";
+
+    [Parameter]
+    public string? PosterUrl { get; set; }
+
+    [Parameter]
+    public bool StartPlaying { get; set; }
+
+    private string? _lastSourceUrl;
+    private string? _directUrl;
+    private string? _youtubeId;
+    private string? _embedUrl;
+    private string? _externalUrl;
+    private string? _posterUrl;
+    private string? _openError;
+    private string? _loginStatus;
+    private bool _embedRequested;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.Equals(_lastSourceUrl, SourceUrl, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var sourceUrl = SourceUrl;
+        _lastSourceUrl = sourceUrl;
+        _poppedOut = false;
+        _embedRequested = false;
+        _openError = null;
+        _loginStatus = null;
+        _directUrl = GetDirectVideoUrl(sourceUrl);
+        _youtubeId = GetYouTubeVideoId(sourceUrl);
+        _externalUrl = GetSafeExternalUrl(sourceUrl);
+        _posterUrl = GetSafeExternalUrl(PosterUrl);
+
+        if (_directUrl is null && IsYandexDiskVideoUrl(sourceUrl))
+        {
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                var resolved = await YandexDiskMirrorResolver.ResolvePublicDownloadAsync(
+                    Http,
+                    sourceUrl,
+                    timeout.Token);
+                if (string.Equals(_lastSourceUrl, sourceUrl, StringComparison.Ordinal)
+                    && resolved.Scheme == Uri.UriSchemeHttps
+                    && string.IsNullOrEmpty(resolved.UserInfo))
+                {
+                    _directUrl = resolved.AbsoluteUri;
+                }
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidDataException or TaskCanceledException)
+            {
+                _openError = $"Не удалось подготовить видеопоток Яндекс.Диска: {exception.Message}";
+            }
+        }
+
+        if (_youtubeId is not null)
+        {
+            _externalUrl = $"https://www.youtube.com/watch?v={Uri.EscapeDataString(_youtubeId)}";
+            _posterUrl ??= $"https://i.ytimg.com/vi/{Uri.EscapeDataString(_youtubeId)}/hqdefault.jpg";
+            _embedUrl = null;
+            if (StartPlaying) ActivateEmbed();
+            return;
+        }
+
+        _embedUrl = GetAllowedEmbedUrl(SourceUrl);
+    }
+
+    private void ActivateEmbed()
+    {
+        if (_youtubeId is null)
+        {
+            return;
+        }
+
+        _embedUrl = $"https://www.youtube.com/embed/{Uri.EscapeDataString(_youtubeId)}?rel=0&playsinline=1&autoplay=1&enablejsapi=1&anthologySession={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        _embedRequested = true;
+    }
+
+    private void ResetEmbed()
+    {
+        _embedRequested = false;
+        _embedUrl = null;
+    }
+
+    private async Task OpenYoutubeLogin()
+    {
+        var result = await LauncherBridge.OpenYoutubeLoginAsync();
+        _loginStatus = result.Message;
+        _openError = result.Success ? null : result.Message;
+        if (!result.Success)
+        {
+            return;
+        }
+
+        ResetEmbed();
+        ActivateEmbed();
+    }
+
+    private void OpenInBrowser()
+    {
+        if (_externalUrl is null)
+        {
+            return;
+        }
+
+        var result = LauncherBridge.OpenExternalUrl(_externalUrl);
+        _openError = result.Success ? null : result.Message;
+    }
+
+    internal static string? GetDirectVideoUrl(string? value)
+    {
+        if (!TryGetSafeWebUri(value, out var uri))
+        {
+            return null;
+        }
+
+        return HasSupportedVideoExtension(uri.AbsolutePath)
+            ? uri.AbsoluteUri
+            : null;
+    }
+
+    private static bool IsYandexDiskVideoUrl(string? value)
+    {
+        if (!TryGetSafeWebUri(value, out var uri)
+            || !uri.Host.EndsWith("disk.yandex.ru", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length == 2
+                && pair[0].Equals("path", StringComparison.OrdinalIgnoreCase)
+                && HasSupportedVideoExtension(Uri.UnescapeDataString(pair[1])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasSupportedVideoExtension(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
+               || extension.Equals(".webm", StringComparison.OrdinalIgnoreCase)
+               || extension.Equals(".ogv", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string? GetYouTubeVideoId(string? value)
+    {
+        if (!TryGetSafeWebUri(value, out var uri))
+        {
+            return null;
+        }
+
+        string? id = null;
+        if (uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase))
+        {
+            id = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        }
+        else if (uri.Host is "youtube.com" or "www.youtube.com" or "m.youtube.com" or "youtube-nocookie.com" or "www.youtube-nocookie.com")
+        {
+            var segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 2 && segments[0] is "embed" or "shorts" or "live")
+            {
+                id = segments[1];
+            }
+            else
+            {
+                id = uri.Query.TrimStart('?')
+                    .Split('&', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(part => part.Split('=', 2))
+                    .Where(part => part.Length == 2 && part[0].Equals("v", StringComparison.OrdinalIgnoreCase))
+                    .Select(part => Uri.UnescapeDataString(part[1]))
+                    .FirstOrDefault();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(id)
+            || id.Length > 64
+            || id.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_')))
+        {
+            return null;
+        }
+
+        return id;
+    }
+
+    private static string? GetAllowedEmbedUrl(string? value)
+    {
+        if (!TryGetSafeWebUri(value, out var uri))
+        {
+            return null;
+        }
+
+        var allowedHosts = new[] { "vk.com", "www.vk.com", "vkvideo.ru", "www.vkvideo.ru", "moddb.com", "www.moddb.com" };
+        return allowedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase) ? uri.AbsoluteUri : null;
+    }
+
+    private static string? GetSafeExternalUrl(string? value) =>
+        TryGetSafeWebUri(value, out var uri) ? uri.AbsoluteUri : null;
+
+    private static bool TryGetSafeWebUri(string? value, out Uri uri)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out var parsed)
+            && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp)
+            && string.IsNullOrEmpty(parsed.UserInfo))
+        {
+            uri = parsed;
+            return true;
+        }
+
+        uri = null!;
+        return false;
+    }
+}

@@ -1,0 +1,35 @@
+@using Anthology.Mo2.Core
+<section class="preset-section-picker">
+    <header><div><span class="eyebrow">СОСТАВ ПРЕСЕТА</span><p>Сохраняются и применяются только отмеченные разделы.</p></div><span class="preset-section-count"><b>@Selected.Count</b> <span>выбрано</span></span></header>
+    <div class="preset-section-tools"><label><span aria-hidden="true">⌕</span><input @bind="_search" @bind:event="oninput" placeholder="Поиск раздела или MCM…" /></label><button class="secondary-button" @onclick="Clear" disabled="@Disabled">СНЯТЬ ВЫБОР</button></div>
+    <div class="preset-section-groups">
+        @foreach (var mcm in new[] { false, true })
+        {
+            <fieldset disabled="@Disabled"><legend>@(mcm ? "MCM · АДДОНЫ" : "ANOMALY · РАЗДЕЛЫ")</legend><div class="preset-section-list">
+                @foreach (var section in Sections.Where(s => s.IsMcm == mcm && Matches(s)))
+                {
+                    <label class="preset-section-chip @(Selected.Contains(section.Id) ? "selected" : null)" title="@section.Category" @key="section.Id">
+                        <input type="checkbox" checked="@Selected.Contains(section.Id)" @onchange="() => Toggle.InvokeAsync(section.Id)" />
+                        <span class="preset-section-check" aria-hidden="true">✓</span><span>@Name(section)</span><small>@section.Count</small>
+                    </label>
+                }
+            </div></fieldset>
+        }
+    </div>
+    <LauncherToggle Value="@Selected.Contains(ConfigurationPresetSections.Commands)" ValueChanged="() => Toggle.InvokeAsync(ConfigurationPresetSections.Commands)" Disabled="@Disabled" Label="Включить автокоманды" Description="Без этой опции команды запуска не меняются" />
+    @if (Sections.Count == 0) { <p>Запустите игру и сохраните настройки, чтобы появились доступные разделы.</p> }
+</section>
+@code {
+    [Parameter] public IReadOnlyList<ConfigurationPresetSection> Sections { get; set; } = [];
+    [Parameter] public HashSet<string> Selected { get; set; } = [];
+    [Parameter] public EventCallback<string> Toggle { get; set; }
+    [Parameter] public EventCallback Clear { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    private string _search = "";
+    private bool Matches(ConfigurationPresetSection s) => string.IsNullOrWhiteSpace(_search)
+        || (Name(s) + " " + s.Category).Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase);
+    private static string Name(ConfigurationPresetSection s) => s.DisplayName ?? (s.IsMcm ? s.Category : s.Category.ToLowerInvariant() switch
+    {
+        "video" => "Видео", "sound" => "Звук", "control" => "Управление", "gameplay" => "Геймплей", "alife" => "Мир Зоны", "other" => "Другое", _ => s.Category,
+    });
+}

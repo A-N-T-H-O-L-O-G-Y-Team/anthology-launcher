@@ -1,0 +1,8 @@
+curl 8.23.0_1 win64, official curl-for-win distribution (2026-10-14).
+HTTPS backend: statically linked LibreSSL 4.3.3 (not Windows Schannel).
+Mozilla CA bundle: upstream certdata 2026-09-08.
+Source: https://curl.se/windows/dl-8.23.0_1/curl-8.23.0_1-win64-mingw.zip
+Archive SHA256: 752ff19c45be64af5b5f8d5222dce64e0f7b03d740a7362a4055c220fa9637c6
+Licenses: COPYING.txt and licenses/ (upstream component notices).
+Used for anonymous HTTPS update downloads under Wine/PortProton only.
+CA and hostname validation remain enabled. No insecure or HTTP fallback.

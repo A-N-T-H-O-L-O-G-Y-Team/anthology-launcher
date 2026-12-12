@@ -1,0 +1,76 @@
+@namespace Anthology.Launcher
+@page "/"
+@inject LinuxViewLease ViewLease
+@implements IDisposable
+@if (_runtimeFailure.Length > 0)
+{
+    <aside class="linux-runtime-error" role="alert">@_runtimeFailure <button @onclick="() => _runtimeFailure = string.Empty">Закрыть</button></aside>
+}
+@if (!_ownsView)
+{
+    <p class="linux-runtime-panel">Лаунчер уже открыт. Закройте предыдущее окно. / Launcher is already open.</p>
+}
+else if (_needsConfiguration)
+{
+    <div class="linux-first-run">
+        <img src="assets/anthology-logo.png" alt="Anthology" />
+        <LinuxRuntimePanel Saved="RuntimeSaved" />
+    </div>
+}
+else
+{
+    <Main @key="_revision">
+        <PlatformInstallationSettings>
+            <LinuxRuntimePanel Saved="RuntimeSaved" />
+        </PlatformInstallationSettings>
+    </Main>
+}
+
+@code {
+    private bool _needsConfiguration, _ownsView;
+    private int _revision;
+    private DotNetObjectReference<LinuxHome>? _links;
+    private readonly CancellationTokenSource _stop = new();
+    private string _runtimeFailure = "", _lastRuntimeFailure = "";
+    protected override async Task OnInitializedAsync()
+    {
+        _ownsView = ViewLease.TryAcquire();
+        if (!_ownsView) return;
+        _ = ObserveRuntimeAsync();
+        var settings = await Settings.LoadAsync();
+        _needsConfiguration = !LinuxRuntime.IsConfigured
+            || string.IsNullOrWhiteSpace(settings.GameRoot);
+    }
+    private async Task ObserveRuntimeAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        var token = _stop.Token;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                var failure = PortProtonRuntime.LastFailure;
+                if (failure == _lastRuntimeFailure) continue;
+                await InvokeAsync(() => { _lastRuntimeFailure = failure; _runtimeFailure = failure; StateHasChanged(); });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+    private void RuntimeSaved() { _needsConfiguration = false; _revision++; }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _ownsView)
+        {
+            _links = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("anthologyLinuxLinks.bind", _links);
+        }
+    }
+    [JSInvokable]
+    public LauncherActionResult OpenExternalLink(string url) => LauncherBridge.OpenExternalUrl(url);
+    public void Dispose()
+    {
+        _stop.Cancel(); _stop.Dispose();
+        _links?.Dispose();
+        if (_ownsView) { _ownsView = false; ViewLease.Release(); }
+    }
+}

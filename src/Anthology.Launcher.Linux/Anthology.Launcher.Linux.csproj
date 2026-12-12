@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Anthology.Launcher</RootNamespace>
+    <AssemblyName>AnthologyLauncher.Linux</AssemblyName>
+    <Version>0.7.0-alpha.40</Version>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Anthology.Contracts/Anthology.Contracts.csproj" />
+    <ProjectReference Include="../Anthology.SupportMail/Anthology.SupportMail.csproj" />
+    <ProjectReference Include="../Anthology.Mo2.Core/Anthology.Mo2.Core.csproj" />
+    <ProjectReference Include="../Anthology.Update.Core/Anthology.Update.Core.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.11" />
+    <PackageReference Include="Photino.NET" Version="4.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Anthology.Launcher.Linux.Tests" />
+    <Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Anthology.Launcher/*.cs"
+             Exclude="../Anthology.Launcher/App.xaml.cs;../Anthology.Launcher/AssemblyInfo.cs;../Anthology.Launcher/MainWindow.xaml.cs;../Anthology.Launcher/YoutubeLoginWindow.xaml.cs;../Anthology.Launcher/VideoPopoutWindow.cs;../Anthology.Launcher/LauncherDialogService.cs;../Anthology.Launcher/LauncherWebViewHost.cs;../Anthology.Launcher/WineWebViewDiagnostics.cs;../Anthology.Launcher/WineWebViewStartup.cs"
+             Link="Shared/%(Filename)%(Extension)" />
+    <Content Include="../Anthology.Launcher/*.razor" Link="%(Filename)%(Extension)" />
+    <Content Include="../Anthology.Launcher/wwwroot/**/*" Exclude="../Anthology.Launcher/wwwroot/index.html"
+             Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../Anthology.Launcher/TrustedKeys/anthology.public.pem"
+             Link="TrustedKeys/anthology.public.pem" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

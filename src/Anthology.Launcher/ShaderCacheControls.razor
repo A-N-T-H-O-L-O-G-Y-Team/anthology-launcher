@@ -1,0 +1,24 @@
+<section class="shader-cache-controls" aria-label="Кэш шейдеров" aria-busy="@Busy">
+    <div class="shader-cache-heading"><span class="shader-cache-icon" aria-hidden="true">◇</span><strong>КЭШ ШЕЙДЕРОВ</strong></div>
+    <LauncherToggle Value="@Automatic" ValueChanged="@AutomaticChanged" Disabled="@Disabled"
+                    Label="Автоочистка кэша шейдеров" Description="Перед запуском игры · первая загрузка будет дольше" />
+    <button type="button" class="shader-cache-clear" @onclick="Clear" disabled="@(Disabled || Busy)" title="Очистка доступна, когда игра и MO2 закрыты">
+        <span aria-hidden="true">↻</span><strong>@(Busy ? "ОЧИСТКА…" : "ОЧИСТИТЬ СЕЙЧАС")</strong>
+    </button>
+    <div class="runtime-folder-actions">
+        <button type="button" class="runtime-folder-button" @onclick="OpenLogs" disabled="@FoldersDisabled"><span aria-hidden="true">▤</span><strong>ОТКРЫТЬ LOGS</strong></button>
+        <button type="button" class="runtime-folder-button overwrite-clear" @onclick="ClearOverwrite" disabled="@(Disabled || Busy || OverwriteDisabled)"><span aria-hidden="true">↺</span><strong>ОЧИСТИТЬ OVERWRITE</strong></button>
+    </div>
+</section>
+
+@code {
+    [Parameter] public bool Automatic { get; set; }
+    [Parameter] public EventCallback<bool> AutomaticChanged { get; set; }
+    [Parameter] public EventCallback Clear { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OpenLogs { get; set; }
+    [Parameter] public EventCallback ClearOverwrite { get; set; }
+    [Parameter] public bool FoldersDisabled { get; set; }
+    [Parameter] public bool OverwriteDisabled { get; set; }
+}

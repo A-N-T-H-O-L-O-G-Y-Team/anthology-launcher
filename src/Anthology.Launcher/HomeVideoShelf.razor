@@ -1,0 +1,48 @@
+<div class="home-video-shelf">
+    @if (Videos.FirstOrDefault(video => video.Id == _playingId) is { } playing)
+    {
+        var copy = LiveStreamLocalization.Resolve(playing, Language);
+        <section class="home-video-stage">
+            <header><div><span>СЕЙЧАС СМОТРИТЕ</span><h3>@copy.Title</h3></div><button class="text-button" @onclick="() => _playingId = null" title="Закрыть плеер">ЗАКРЫТЬ ×</button></header>
+            <SafeVideoPlayer @key="playing.Id" SourceUrl="@playing.Url" Title="@copy.Title" StartPlaying="true" />
+        </section>
+    }
+    <div class="home-video-grid" style="--video-count: @Math.Max(1, Videos.Count)">
+        @foreach (var video in Videos)
+        {
+            var item = video;
+            var copy = LiveStreamLocalization.Resolve(item, Language);
+            var youtubeId = SafeVideoPlayer.GetYouTubeVideoId(item.Url);
+            var directPreview = SafeVideoPlayer.GetDirectVideoUrl(item.Url);
+            <button class="home-video-tile @(_playingId == item.Id ? "selected" : null)" @key="item.Id" @onclick="() => _playingId = item.Id" title="@copy.Title">
+                <span class="home-video-thumbnail">
+                    @if (youtubeId is not null)
+                    {
+                        <img src="@($"https://i.ytimg.com/vi/{Uri.EscapeDataString(youtubeId)}/hqdefault.jpg")" alt="" loading="lazy" decoding="async" />
+                    }
+                    else if (directPreview is not null)
+                    {
+                        <video src="@directPreview" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video>
+                    }
+                    else
+                    {
+                        <img class="home-video-fallback" src="assets/anthology-logo.png" alt="" />
+                    }
+                    <span class="home-video-play">▶</span><span class="home-video-type">@(_playingId == item.Id ? "ВОСПРОИЗВОДИТСЯ" : "СМОТРЕТЬ")</span>
+                </span>
+                <strong>@copy.Title</strong>
+                @if (!string.IsNullOrWhiteSpace(copy.Subtitle)) { <small>@copy.Subtitle</small> }
+            </button>
+        }
+    </div>
+    @if (Videos.Count == 0)
+    {
+        <div class="managed-content-empty compact"><span>▷</span><div><strong>Видео пока не опубликованы</strong><small>Здесь появятся обзоры, руководства и другие видео проекта.</small></div></div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LiveStream> Videos { get; set; } = [];
+    [Parameter] public string Language { get; set; } = "ru";
+    private string? _playingId;
+}

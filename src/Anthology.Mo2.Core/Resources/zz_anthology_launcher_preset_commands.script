@@ -1,0 +1,80 @@
+-- Anthology launcher session commands, bridge v1. Player commands are DATA, never Lua source.
+-- Loaded by stock axr_main's on_game_start scan. No save hooks or binder overrides.
+local DATA_NAME = "anthology_preset_session.ltx"
+local current_binder, pending
+local registered = false
+local blocked = { cfg_save=true, quit=true, exit=true, start=true, load=true, disconnect=true }
+
+local function report(message)
+    if printf then printf("[Anthology preset commands] %s", message) end
+end
+
+local function read_commands()
+    local path = getFS():update_path("$app_data_root$", DATA_NAME)
+    local file = io.open(path, "rb")
+    if not file then return {} end
+    -- Allow CRLF expansion of the launcher's 256 KiB input (up to 512 lines).
+    local data = file:read(263169) or ""
+    file:close()
+    if #data > 263168 then error("command list exceeds size limit") end
+    local commands = {}
+    for raw in (data .. "\n"):gmatch("([^\n]*)\n") do
+        local line = raw:gsub("^%s+", ""):gsub("%s+$", "")
+        if line ~= "" and line:sub(1, 1) ~= ";" and line:sub(1, 2) ~= "//" then
+            if #line > 1023 or line:find("[%z\1-\8\11-\31\127]") then error("invalid command line") end
+            local name = line:match("^([A-Za-z0-9_]+)%s") or line:match("^([A-Za-z0-9_]+)$")
+            if not name then error("invalid command name") end
+            name = name:lower()
+            if blocked[name] or name == "cfg_load" or name:sub(1, 9) == "cfg_load_" then error("unsupported session-control command") end
+            commands[#commands + 1] = line
+            if #commands > 512 then error("command list exceeds 512 lines") end
+        end
+    end
+    return commands
+end
+
+function actor_on_first_update(binder)
+    if not binder or binder == current_binder then return end
+    current_binder = binder
+    pending = { binder=binder, frames=0, index=1 }
+end
+
+function actor_on_net_destroy(binder)
+    if binder == current_binder then current_binder, pending = nil, nil end
+end
+
+function actor_on_update(binder)
+    local work = pending
+    if not work or binder ~= work.binder then return end
+    -- The first-update callback occurs before the binder finishes initializing the world.
+    -- Wait for another actor update, then verify the actor is the same live session.
+    work.frames = work.frames + 1
+    if work.frames < 2 or not db or not db.actor or db.actor ~= binder.object
+        or not db.actor:alive() or not alife() then return end
+    if not work.commands then
+        local ok, commands = pcall(read_commands)
+        if not ok then pending=nil; report("list rejected: " .. tostring(commands)); return end
+        work.commands = commands
+        if #commands == 0 then pending=nil; return end
+    end
+    local console = get_console()
+    if not console then pending=nil; report("console unavailable; list stopped"); return end
+    -- Bound work per frame; never retry commands that may already have changed the world.
+    for _ = 1, 8 do
+        if pending ~= work or db.actor ~= binder.object then return end
+        local command = work.commands[work.index]
+        if not command then pending=nil; report("completed " .. tostring(work.index - 1) .. " commands"); return end
+        local index = work.index
+        work.index = index + 1
+        local ok, err = pcall(function() console:execute(command) end)
+        if not ok then pending=nil; report("stopped at command " .. tostring(index) .. ": " .. tostring(err)); return end
+    end
+end
+
+function on_game_start()
+    if registered then return end
+    registered = true
+    RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    RegisterScriptCallback("actor_on_net_destroy", actor_on_net_destroy)
+end

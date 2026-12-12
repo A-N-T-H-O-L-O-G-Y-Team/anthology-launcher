@@ -1,0 +1,16 @@
+.design-editor{background:#101719;border:1px solid #65552e;border-left:4px solid #c9ac61;margin:12px;padding:18px 24px;color:#dbe1e3;max-height:48vh;overflow:auto;position:relative;z-index:20;font:14px "Segoe UI",sans-serif}
+.design-editor header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.design-editor h2{font-size:22px;margin:4px 0 10px}
+.design-toolbar,.design-fields{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}
+.design-editor label{display:flex;flex-direction:column;gap:6px;color:#b9c5cb;font-size:12px}
+.design-editor input,.design-editor select{min-height:34px;border:1px solid #35444c;background:#0b1013;color:#dbe1e3;padding:6px;max-width:240px}
+.design-fields input[type=number]{width:95px}
+.design-fields input[type=color]{width:90px;padding:2px}
+.design-fields .design-check{flex-direction:row;align-items:center}
+.design-selected{display:flex;align-items:center;gap:16px;border-top:1px solid #35444c;padding-top:12px}
+.design-editor .design-hint,.design-editor small{color:#9baab4;line-height:1.5}
+.design-picking [data-design-key]:hover{outline:2px dashed #65b8e6!important;outline-offset:2px;cursor:crosshair!important}
+body:has(.design-editor) .app-shell{height:calc(100vh - 48vh - 24px);min-height:440px}
+body:has(.design-editor){overflow:auto}
+.relay-delivery.failed { color: #e49b89 !important; }
+.relay-delivery.pending { color: #c9ac61 !important; }
