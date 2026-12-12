@@ -15,6 +15,8 @@
 | Переписка с поддержкой | [Почтовый модуль](src/Anthology.SupportMail) |
 | Другие пути запуска | [Linux](src/Anthology.Launcher.Linux) · [Proton](src/Anthology.Launcher.ProtonBootstrap) · [Windows](deploy/Integrated) |
 
+[Запустить тесты MO2, установки FOMOD и команд Lua](tests/README.md)
+
 ## Локальная сборка
 
 В Windows x64 установите .NET SDK по [global.json](global.json). Для отображения интерфейса нужен WebView2 Runtime. В PowerShell выполните
